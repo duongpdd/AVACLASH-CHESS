@@ -46,8 +46,8 @@ const pageSize = 10_000n;
 const firstBlock =
   CHAIN_ID === 43113 &&
   TOURNAMENT_ADDRESS.toLowerCase() ===
-    "0x268f6034175750791aaaa20fd04f658bddacb9f9"
-    ? 60_444_402n // Deployment block of the public Cup contract.
+    "0x71ba731091204a24202718d551bcb2ec5bb46be7"
+    ? 63_436_744n // Deployment block of the public Cup contract.
     : 0n;
 
 export default function TournamentHistory({
