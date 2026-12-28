@@ -191,7 +191,9 @@
 }
 .tournament-card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
   padding-right: 48px;
 }
 .tournament-card-id {
