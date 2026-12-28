@@ -144,6 +144,8 @@ it.skipIf(!isAnvilAvailable() || !fs.existsSync(artifactPath))(
           time + 86400n,
           time + 259200n,
           3600n,
+          [6000, 3000, 1000],
+          "",
         ],
       }),
     );
