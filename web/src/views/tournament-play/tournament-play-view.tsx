@@ -12,6 +12,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
+import { hashFile } from "@/utils/evidence-file";
 import { showApiError } from "@/utils/show-api-error";
 import { useCupReplay } from "./hooks/query/use-cup-replay";
 import { useAccount, useBlock, useReadContract } from "wagmi";
@@ -31,6 +32,7 @@ import {
   ZERO_ADDRESS,
 } from "@/config/env";
 import { useRelaySession } from "@/hooks/use-relay-session";
+import { useTournamentFormat } from "@/hooks/use-tournament-format";
 import { tournamentContract, useTournamentTx } from "@/hooks/use-tournament-tx";
 import { parseRoomId } from "@/utils/room";
 import { buildTournamentRecord } from "@/utils/tournament-pgn";
@@ -581,11 +583,13 @@ function Replay({
 function ReviewPanel({
   roomId,
   tournamentId,
+  onSite,
   result,
   refresh,
 }: {
   roomId: bigint;
   tournamentId: bigint;
+  onSite: boolean;
   result: {
     outcome: number;
     approved: boolean;
@@ -598,6 +602,7 @@ function ReviewPanel({
   const { address } = useAccount();
   const tx = useTournamentTx();
   const [note, setNote] = useState("");
+  const [photoHash, setPhotoHash] = useState<Hex>();
   const query = { refetchInterval: 6000 } as const;
   const { data: tournament, refetch } = useReadContract({
     ...tournamentContract,
@@ -662,6 +667,33 @@ function ReviewPanel({
                 : uiText("messageTheTextDoesNotMatchThe")}
             </p>
           )}
+          {onSite && (
+            <label className="grid gap-1">
+              {uiText("messageVerifyTheScoreSheetPhoto")}
+              <input
+                type="file"
+                accept="image/*"
+                className="w-full rounded-lg border border-foreground/15 bg-background px-3 py-2 text-foreground"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setPhotoHash(undefined);
+                  if (file)
+                    hashFile(file).then(setPhotoHash, () =>
+                      showApiError(uiText("messageCouldNotReadThePhoto")),
+                    );
+                }}
+              />
+            </label>
+          )}
+          {onSite && photoHash && (
+            <p role="status">
+              {uiText(
+                photoHash === result.decisionHash
+                  ? "messageThePhotoMatches"
+                  : "messageThePhotoDoesNotMatch",
+              )}
+            </p>
+          )}
         </div>
       )}
       <MatchActions
@@ -669,6 +701,7 @@ function ReviewPanel({
         reviewer={reviewer}
         participant={registered === true}
         active={active}
+        onSite={onSite}
         appealAllowed={appealAllowed}
         tx={tx}
         refresh={() => {
@@ -707,6 +740,7 @@ function MatchContent() {
     args: [BigInt(roomId ?? 0)],
     query,
   });
+  const { venue, isPending: formatPending } = useTournamentFormat(result?.[0]);
   if (!tournamentEnabled || roomId === undefined || isError)
     return (
       <EmptyState
@@ -718,10 +752,12 @@ function MatchContent() {
         }
       />
     );
-  if (!room || !result)
+  if (!room || !result || formatPending)
     return <Skeleton label={uiText("messageLoadingMatch")} />;
   const [tournamentId, outcome, reported, approved, movesHash, decisionHash] =
     result;
+  const white = room.creatorIsWhite ? room.playerA : room.playerB;
+  const black = room.creatorIsWhite ? room.playerB : room.playerA;
   const isPlayer = [room.playerA, room.playerB].some(
     (player) => player.toLowerCase() === address?.toLowerCase(),
   );
@@ -758,8 +794,8 @@ function MatchContent() {
           key={`${roomId}:${address}`}
           roomId={roomId}
           tournamentId={tournamentId}
-          white={room.creatorIsWhite ? room.playerA : room.playerB}
-          black={room.creatorIsWhite ? room.playerB : room.playerA}
+          white={white}
+          black={black}
           startedAt={room.startedAt}
           onReported={() => void refetch()}
         />
@@ -769,24 +805,35 @@ function MatchContent() {
           roomId={roomId}
           tournamentId={tournamentId}
           startedAt={room.startedAt}
-          white={room.creatorIsWhite ? room.playerA : room.playerB}
-          black={room.creatorIsWhite ? room.playerB : room.playerA}
+          white={white}
+          black={black}
         />
       ) : (
         <>
-          <Replay
-            key={roomId}
-            roomId={roomId}
-            tournamentId={tournamentId}
-            white={room.creatorIsWhite ? room.playerA : room.playerB}
-            black={room.creatorIsWhite ? room.playerB : room.playerA}
-            outcome={approved ? outcome : undefined}
-            committed={movesHash}
-          />
+          {venue ? (
+            <CardCustom className="grid gap-2">
+              <p className="break-all">♔ {white}</p>
+              <p className="break-all">♚ {black}</p>
+              <p className="text-description [overflow-wrap:anywhere]">
+                {uiText("messageThisGameIsPlayedOverTheBoard", { p0: venue })}
+              </p>
+            </CardCustom>
+          ) : (
+            <Replay
+              key={roomId}
+              roomId={roomId}
+              tournamentId={tournamentId}
+              white={white}
+              black={black}
+              outcome={approved ? outcome : undefined}
+              committed={movesHash}
+            />
+          )}
           <ReviewPanel
             key={`${roomId}:${address ?? "viewer"}`}
             roomId={BigInt(roomId)}
             tournamentId={tournamentId}
+            onSite={!!venue}
             result={{ outcome, reported, approved, decisionHash }}
             refresh={() => void refetch()}
           />
