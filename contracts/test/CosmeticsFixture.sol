@@ -19,6 +19,9 @@ abstract contract CosmeticsFixture is Test {
     }
 
     function _create() internal returns (uint256) {
+        uint16[] memory prizeBps = new uint16[](2);
+        prizeBps[0] = 7000;
+        prizeBps[1] = 3000;
         return pool.createTournament(
             "Campus Cup",
             "5+0 round robin",
@@ -26,7 +29,9 @@ abstract contract CosmeticsFixture is Test {
             REVIEWER,
             uint64(block.timestamp + 1 days),
             uint64(block.timestamp + 3 days),
-            1 hours
+            1 hours,
+            prizeBps,
+            ""
         );
     }
 

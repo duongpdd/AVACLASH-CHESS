@@ -17,6 +17,9 @@ const paths = {
   plus: "M12 5v14M5 12h14",
   copy: "M8 8h13v13H8V8Zm8-4V1H1v15h3",
   board: "M3 3h18v18H3V3Zm6 0v18m6-18v18M3 9h18M3 15h18",
+  pin: "M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
+  globe:
+    "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2c4 4 4 16 0 20M12 2c-4 4-4 16 0 20",
   info: "M12 11v6m0-10h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
 } as const;
 export default function Icon({

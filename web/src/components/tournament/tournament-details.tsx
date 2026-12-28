@@ -19,14 +19,18 @@ import {
 } from "@/components/ui/table";
 import { DataWithStatus } from "@/components/status/data-with-status";
 import { FieldError } from "@/components/status/field-error";
+import { ValueWithStatus } from "@/components/status/value-with-status";
 import { statusBadgeClass } from "@/utils/status-badge-colors";
 import { formatDateTime } from "@/utils/format-date";
 import { formatCurrency } from "@/utils/format-currency";
+import { formatBps } from "@/utils/prize-split";
+import { scheduleRounds } from "@/utils/round-robin";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAccount, useBalance, useReadContract } from "wagmi";
 import { parseEther } from "viem";
 import MatchActions from "@/components/tournament-match-actions";
+import ScoreSheets from "@/components/tournament/score-sheets";
 import TournamentHistory from "@/components/tournament-history";
 import ConfirmDialog from "@/components/confirm-dialog";
 import Tabs from "@/components/section-tabs";
@@ -41,6 +45,7 @@ import {
   tournamentContract,
   type TournamentTx,
 } from "@/hooks/use-tournament-tx";
+import { useTournamentFormat } from "@/hooks/use-tournament-format";
 import { useCupElo } from "@/views/ranking/hooks/query/use-cup-elo";
 
 const tabs = [
@@ -113,6 +118,7 @@ export default function TournamentDetails({
     args: [id],
     query: polling,
   });
+  const { prizeBps, venue, isPending: formatPending } = useTournamentFormat(id);
   const standing = useReadContract({
     ...tournamentContract,
     functionName: "standings",
@@ -203,7 +209,15 @@ export default function TournamentDetails({
   const myMatches = list.filter(
     (match) => same(address, match.white) || same(address, match.black),
   );
-  const visibleMatches = me >= 0 && myMatchesOnly ? myMatches : list;
+  const seat = (player: string) =>
+    `#${players.findIndex((p) => same(p, player)) + 1} ${short(player)}`;
+  const schedule = (
+    venue && players.length > 0
+      ? scheduleRounds(players, list)
+      : list.map((match) => ({ match, round: 0, board: 0 }))
+  ).filter(
+    ({ match }) => me < 0 || !myMatchesOnly || myMatches.includes(match),
+  );
   const myNextMatch = myMatches.find((match) => !match.result.reported);
   const waitingReviews = list.filter(
     (match) => match.result.reported && !match.result.approved,
@@ -247,7 +261,8 @@ export default function TournamentDetails({
     t.phase === 1 &&
     list.length > 0 &&
     approvedCount === list.length &&
-    t.openAppeals === 0n &&
+    // Past the deadline the approved results stand, even with appeals open.
+    (t.openAppeals === 0n || !running) &&
     t.reviewUntil > 0n &&
     now >= t.reviewUntil;
   const canRefund =
@@ -313,7 +328,11 @@ export default function TournamentDetails({
       p0: String(waitingReviews),
     });
   else if (running && myNextMatch)
-    nextStep = uiText("messageOpenYourMatchesAccordingToThe");
+    nextStep = uiText(
+      venue
+        ? "messageGoToYourBoardAsScheduled"
+        : "messageOpenYourMatchesAccordingToThe",
+    );
   else if (t.phase === 1) nextStep = settlementStatus;
   else if (t.phase === 0) nextStep = uiText("messageRegistrationHasClosed");
   else if (t.phase === 2)
@@ -376,6 +395,19 @@ export default function TournamentDetails({
           <strong>{amount(t.paid)}</strong>
         </div>
       </div>
+      <p className="text-sm text-foreground">
+        {uiText("messagePrizeSplit")}:{" "}
+        <ValueWithStatus loading={formatPending} noData={!prizeBps}>
+          {prizeBps
+            ?.map((bps, index) =>
+              uiText("messagePlaceShare", {
+                p0: index + 1,
+                p1: formatBps(bps, locale),
+              }),
+            )
+            .join(" · ")}
+        </ValueWithStatus>
+      </p>
       <div className="rounded-lg border border-status-warning/25 bg-status-warning/5 p-4">
         <p className="eyebrow">{role}</p>
         <p className="mt-1 font-semibold">{nextStep}</p>
@@ -405,7 +437,7 @@ export default function TournamentDetails({
               {uiText("messageRegisterForFree")}
             </Button>
           ))}
-        {running && myNextMatch && (
+        {running && myNextMatch && !venue && (
           <Link
             className="button-primary mt-3"
             href={`/tournaments/play?id=${id}&room=${myNextMatch.roomId}`}
@@ -468,10 +500,9 @@ export default function TournamentDetails({
           {t.rules}
         </p>
         <p className="text-sm text-foreground">
-          {uiText("message50RoundRobinAWin")}{" "}
-          {t.capacity === 2
-            ? uiText("messageFirstPlace70SecondPlace30")
-            : uiText("messageFirstPlace60SecondPlace30")}{" "}
+          {uiText(
+            venue ? "messageOnSiteRoundRobin" : "message50RoundRobinAWin",
+          )}{" "}
           {uiText("messageTiedPlayersShareTheAffectedPrizes")}
         </p>
         <dl className="mt-3 grid gap-2 text-sm text-muted-foreground">
@@ -708,7 +739,7 @@ export default function TournamentDetails({
       </DataWithStatus>
     </CardCustom>
   );
-  const schedule =
+  const matchSchedule =
     list.length > 0 ? (
       <CardCustom id="lich-dau">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -747,8 +778,29 @@ export default function TournamentDetails({
           )}
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
-          {uiText("messageEachPairPlaysOnceBothPlayers")}
+          {uiText(
+            venue
+              ? "messageBoardsInARoundPlayTogether"
+              : "messageEachPairPlaysOnceBothPlayers",
+          )}
         </p>
+        {venue && running && (organizer || reviewer) && players.length > 0 && (
+          <div className="mb-4">
+            <ScoreSheets
+              title={t.title}
+              venue={venue}
+              sheets={scheduleRounds(players, list).map(
+                ({ match, round, board }) => ({
+                  roomId: match.roomId,
+                  round,
+                  board,
+                  white: seat(match.white),
+                  black: seat(match.black),
+                }),
+              )}
+            />
+          </div>
+        )}
         <details
           className="mb-4 hidden rounded-lg border border-foreground/10 p-3 min-[900px]:block"
           open
@@ -834,16 +886,25 @@ export default function TournamentDetails({
           </DataWithStatus>
         </details>
         <ul className="grid gap-2">
-          {visibleMatches.map((match) => (
+          {schedule.map(({ match, round, board }) => (
             <li
               key={match.roomId.toString()}
               className="rounded-lg border border-foreground/10 p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>
-                  <strong>#{match.roomId.toString()}</strong> · ♔{" "}
-                  {short(match.white)} — ♚ {short(match.black)}
-                </span>
+                {round > 0 ? (
+                  <span>
+                    <strong>
+                      {uiText("messageRoundBoard", { p0: round, p1: board })}
+                    </strong>{" "}
+                    · ♔ {seat(match.white)} — ♚ {seat(match.black)}
+                  </span>
+                ) : (
+                  <span>
+                    <strong>#{match.roomId.toString()}</strong> · ♔{" "}
+                    {short(match.white)} — ♚ {short(match.black)}
+                  </span>
+                )}
                 <span>
                   {match.result.reported
                     ? `${uiText(outcomes[match.result.outcome])} · ${match.result.approved ? uiText("messageApproved") : uiText("messageAwaitingReview")}`
@@ -855,7 +916,7 @@ export default function TournamentDetails({
                   className="text-link"
                   href={`/tournaments/play?id=${id}&room=${match.roomId}`}
                 >
-                  {match.result.reported
+                  {match.result.reported && !venue
                     ? uiText("messageReplayMatch")
                     : uiText("messageOpenMatch")}
                 </Link>
@@ -878,6 +939,7 @@ export default function TournamentDetails({
                   reviewer={reviewer}
                   participant={me >= 0}
                   active={running}
+                  onSite={!!venue}
                   appealAllowed={now < t.reviewUntil}
                   tx={tx}
                   refresh={refresh}
@@ -908,6 +970,11 @@ export default function TournamentDetails({
           <h2 className="text-description font-semibold [overflow-wrap:anywhere]">
             {t.title}
           </h2>
+          {venue && (
+            <p className="mt-1 text-sm text-foreground [overflow-wrap:anywhere]">
+              {uiText("messageOnSiteAt", { p0: venue })}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" onClick={() => void copyShareLink()}>
@@ -937,7 +1004,7 @@ export default function TournamentDetails({
         panels={{
           "tong-quan": overview,
           "bang-diem": score,
-          "lich-van": schedule,
+          "lich-van": matchSchedule,
           "lich-su": (
             <TournamentHistory
               id={id}

@@ -1,0 +1,49 @@
+/* Paper records for over-the-board games. Always black on white, whatever the theme. */
+.score-sheets {
+  display: none;
+}
+@media print {
+  body:has(> .score-sheets) {
+    display: block;
+    background: white;
+  }
+  body:has(> .score-sheets) > *:not(.score-sheets) {
+    display: none !important;
+  }
+  .score-sheets {
+    display: block;
+    color: black;
+    font-size: 12px;
+  }
+  .score-sheets section {
+    break-inside: avoid;
+    border: 1px solid black;
+    padding: 12px;
+    margin-bottom: 16px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .score-sheets header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 16px;
+  }
+  .score-sheets p {
+    margin-top: 6px;
+  }
+  .score-sheets table {
+    width: 100%;
+    margin-top: 8px;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .score-sheets :is(th, td) {
+    border: 1px solid black;
+    padding: 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .score-sheets tbody tr {
+    height: 60px;
+  }
+}

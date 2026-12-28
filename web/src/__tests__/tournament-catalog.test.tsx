@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/vi.json";
-import { cleanup, render, screen, within } from "@/test/render";
+import { cleanup, fireEvent, render, screen, within } from "@/test/render";
 import { afterEach, expect, it, vi } from "vitest";
 import TournamentCatalog, {
   FeaturedTournament,
@@ -12,7 +12,7 @@ const fixtures = vi.hoisted(() => [
   { title: "Giải đầu tiên", phase: 0, players: 1 },
   { title: "Giải đã đủ chỗ", phase: 0, players: 8 },
   { title: "Giải hết hạn", phase: 0, players: 1, registrationEnds: 99n },
-  { title: "Giải đang chơi", phase: 1, players: 8 },
+  { title: "Giải đang chơi", phase: 1, players: 8, venue: "D8-201" },
   { title: "Giải đã chốt", phase: 2, players: 8 },
   { title: "Giải chưa có quỹ", phase: 0, players: 0, funded: 0n },
 ]);
@@ -32,13 +32,15 @@ vi.mock("wagmi", () => ({
         result:
           functionName === "standings"
             ? [Array(fixture.players).fill("0x1"), []]
-            : {
-                capacity: 8,
-                funded: 250_000_000_000_000_000n,
-                registrationEnds: 200n,
-                completionDeadline: 300n,
-                ...fixture,
-              },
+            : functionName === "getFormat"
+              ? [[10000], fixture.venue ?? ""]
+              : {
+                  capacity: 8,
+                  funded: 250_000_000_000_000_000n,
+                  registrationEnds: 200n,
+                  completionDeadline: 300n,
+                  ...fixture,
+                },
       };
     }),
   }),
@@ -114,4 +116,26 @@ it("features an open tournament even when newer tournaments are unavailable", ()
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
     "/tournaments?id=0",
   ]);
+});
+
+it("filters by format and labels each tournament", () => {
+  render(<Catalog />);
+  const filter = (name: string) => screen.getByRole("button", { name });
+  expect(filter("Tất cả (6)").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(filter("Tại chỗ (1)"));
+  const card = screen.getByRole("link");
+  expect(within(card).getByText("Giải đang chơi")).toBeTruthy();
+  expect(within(card).getByText("Tại chỗ")).toBeTruthy();
+  expect(within(card).getByText("Thi đấu tại chỗ: D8-201")).toBeTruthy();
+  fireEvent.click(filter("Online (5)"));
+  expect(screen.getAllByRole("link")).toHaveLength(5);
+  expect(screen.queryByText("Giải đang chơi")).toBeNull();
+});
+
+it("keeps the filter in reach when a format has no tournaments", () => {
+  render(<Catalog intent="sponsor" />);
+  fireEvent.click(screen.getByRole("button", { name: "Tại chỗ (0)" }));
+  expect(screen.getByText(messages.catalog.emptyFormat)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tất cả (3)" }));
+  expect(screen.getAllByRole("link")).toHaveLength(3);
 });

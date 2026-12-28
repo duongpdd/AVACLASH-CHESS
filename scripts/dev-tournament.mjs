@@ -183,6 +183,8 @@ async function main() {
       t + 86400n,
       t + 7n * 86400n,
       3600n,
+      [6000, 3000, 1000],
+      "",
     ]);
     await tx(organizer, "fund", [0n], parseEther("0.1"));
     for (const player of players) await tx(player, "register", [0n]);

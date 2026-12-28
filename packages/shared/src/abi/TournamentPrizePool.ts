@@ -239,6 +239,16 @@ export const TOURNAMENT_ABI = [
         "name": "reviewSeconds",
         "type": "uint64",
         "internalType": "uint64"
+      },
+      {
+        "name": "prizeBps",
+        "type": "uint16[]",
+        "internalType": "uint16[]"
+      },
+      {
+        "name": "venue",
+        "type": "string",
+        "internalType": "string"
       }
     ],
     "outputs": [
@@ -358,6 +368,30 @@ export const TOURNAMENT_ABI = [
         "name": "",
         "type": "address[]",
         "internalType": "address[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getFormat",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "prizeBps",
+        "type": "uint16[]",
+        "internalType": "uint16[]"
+      },
+      {
+        "name": "venue",
+        "type": "string",
+        "internalType": "string"
       }
     ],
     "stateMutability": "view"
