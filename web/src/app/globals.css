@@ -4,6 +4,7 @@
 @import "../styles/layout.css";
 @import "../styles/home.css";
 @import "../styles/onboarding.css";
+@import "../styles/print.css";
 
 body {
   background: var(--background);
