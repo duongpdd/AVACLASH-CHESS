@@ -68,6 +68,8 @@ async function main() {
     timestamp + 86400n,
     timestamp + 259200n,
     3600n,
+    [7000, 3000],
+    "",
   ]);
   await write(skins, owner, "setOfficial", [
     0n,
