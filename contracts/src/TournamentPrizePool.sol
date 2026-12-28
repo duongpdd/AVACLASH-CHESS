@@ -69,6 +69,8 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
     uint256 public nextTournamentId;
     uint256 public nextRoomId;
     mapping(uint256 => Tournament) private tournaments;
+    mapping(uint256 => uint16[]) private prizeSplits;
+    mapping(uint256 => string) private venues;
     mapping(uint256 => address[]) private entrants;
     mapping(uint256 => uint256[]) private matchIds;
     mapping(uint256 => ChessEscrow.Room) private rooms;
@@ -105,6 +107,8 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         relaySigner = relay;
     }
 
+    /// @param prizeBps Pool share per final rank in basis points, best rank first; [10000] is winner-takes-all.
+    /// @param venue Where games are played over the board; empty when they are played through the relay.
     function createTournament(
         string calldata title,
         string calldata rules,
@@ -112,7 +116,9 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         address reviewer,
         uint64 registrationEnds,
         uint64 completionDeadline,
-        uint64 reviewSeconds
+        uint64 reviewSeconds,
+        uint16[] calldata prizeBps,
+        string calldata venue
     ) external returns (uint256 id) {
         if (
             bytes(title).length == 0 || bytes(title).length > 120 || bytes(rules).length == 0
@@ -121,9 +127,12 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
                 || reviewSeconds < 1 hours || reviewSeconds > 7 days || registrationEnds <= block.timestamp
                 || registrationEnds > block.timestamp + 30 days
                 || completionDeadline <= registrationEnds + reviewSeconds
-                || completionDeadline > block.timestamp + 60 days
+                || completionDeadline > block.timestamp + 60 days || bytes(venue).length > 200
         ) revert InvalidInput();
+        _checkPrizeSplit(prizeBps, capacity);
         id = nextTournamentId++;
+        prizeSplits[id] = prizeBps;
+        venues[id] = venue;
         Tournament storage t = tournaments[id];
         t.organizer = msg.sender;
         t.reviewer = reviewer;
@@ -140,6 +149,12 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
     function getTournament(uint256 id) public view returns (Tournament memory) {
         if (id >= nextTournamentId) revert InvalidInput();
         return tournaments[id];
+    }
+
+    /// @notice Fixed at creation; see createTournament.
+    function getFormat(uint256 id) external view returns (uint16[] memory prizeBps, string memory venue) {
+        if (id >= nextTournamentId) revert InvalidInput();
+        return (prizeSplits[id], venues[id]);
     }
 
     function getEntrants(uint256 id) external view returns (address[] memory) {
@@ -237,11 +252,16 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
     }
 
     /// @notice ABI-compatible room adapter for the existing durable chess relay.
+    /// Over-the-board rooms are never Active, so the relay neither opens nor signs them.
     function getRoom(uint256 roomId) external view returns (ChessEscrow.Room memory room) {
         if (roomId >= nextRoomId) revert InvalidInput();
         room = rooms[roomId];
-        Tournament storage t = tournaments[results[roomId].tournamentId];
-        if (t.phase != Phase.Running || block.timestamp + t.reviewSeconds >= t.completionDeadline) {
+        uint256 id = results[roomId].tournamentId;
+        Tournament storage t = tournaments[id];
+        if (
+            t.phase != Phase.Running || bytes(venues[id]).length != 0
+                || block.timestamp + t.reviewSeconds >= t.completionDeadline
+        ) {
             room.status = ChessEscrow.RoomStatus.Cancelled;
         } else if (results[roomId].reported) {
             room.status = ChessEscrow.RoomStatus.Settled;
@@ -271,8 +291,8 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         emit ResultReported(r.matchId, r.outcome, r.movesHash);
     }
 
-    /// @notice Trusted reviewer can adjudicate a forfeit/server failure without a relay report.
-    /// Decision hash and event are required; this is not a trustless anti-cheat verdict.
+    /// @notice Trusted reviewer can adjudicate a forfeit/server failure, or enter an over-the-board result,
+    /// without a relay report. For the latter, decisionHash is the hash of the signed score sheet photo. Decision hash and event are required; this is not a trustless anti-cheat verdict.
     function review(uint256 roomId, uint8 outcome, bytes32 decisionHash) external {
         Tournament storage t = _running(roomId);
         if (msg.sender != t.reviewer) revert Unauthorized();
@@ -313,9 +333,10 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         r.outcome = outcome;
         r.approved = true;
         r.decisionHash = decisionHash;
-        // Give other entrants a fresh window to challenge an amended ruling.
-        t.reviewUntil = uint64(block.timestamp) + t.reviewSeconds;
-        if (t.reviewUntil >= t.completionDeadline) revert NotReady();
+        // Give other entrants a fresh window to challenge an amended ruling, cut short by the completion
+        // deadline so that an appeal filed late can still be resolved.
+        uint64 freshUntil = uint64(block.timestamp) + t.reviewSeconds;
+        t.reviewUntil = freshUntil < t.completionDeadline ? freshUntil : t.completionDeadline;
         emit AppealResolved(roomId, player, decisionHash);
         emit Reviewed(roomId, outcome, decisionHash);
     }
@@ -345,6 +366,7 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         if (t.phase != Phase.Running || !_ready(id)) revert NotReady();
         (address[] memory players, uint256[] memory points) = standings(id);
         uint256[] memory amounts = new uint256[](players.length);
+        uint16[] memory split = prizeSplits[id];
         for (uint256 p; p < players.length; p++) {
             uint256 rank;
             uint256 ties;
@@ -353,8 +375,8 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
                 if (points[q] == points[p]) ties++;
             }
             uint256 bps;
-            for (uint256 k = rank; k < rank + ties; k++) {
-                bps += _prizeBps(k, players.length);
+            for (uint256 k = rank; k < rank + ties && k < split.length; k++) {
+                bps += split[k];
             }
             amounts[p] = t.funded * bps / 10000 / ties;
             awards[id][players[p]] = amounts[p];
@@ -436,9 +458,12 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         if (t.phase != Phase.Running || block.timestamp >= t.completionDeadline) revert WrongPhase();
     }
 
+    /// @dev Open appeals hold prizes back only until the completion deadline. After that the approved
+    /// results stand, so an unresolved appeal cannot cancel the tournament.
     function _ready(uint256 id) private view returns (bool) {
         Tournament storage t = tournaments[id];
-        if (t.openAppeals != 0 || t.reviewUntil == 0 || block.timestamp < t.reviewUntil) return false;
+        if (t.reviewUntil == 0 || block.timestamp < t.reviewUntil) return false;
+        if (t.openAppeals != 0 && block.timestamp < t.completionDeadline) return false;
         for (uint256 i; i < matchIds[id].length; i++) {
             if (!results[matchIds[id][i]].approved) return false;
         }
@@ -452,9 +477,16 @@ contract TournamentPrizePool is EIP712, ReentrancyGuard {
         if (outcome > 2 || winner != (outcome == 2 ? address(0) : outcome == 0 ? white : black)) revert InvalidInput();
     }
 
-    function _prizeBps(uint256 rank, uint256 count) private pure returns (uint256) {
-        if (count == 2) return rank == 0 ? 7000 : rank == 1 ? 3000 : 0;
-        return rank == 0 ? 6000 : rank == 1 ? 3000 : rank == 2 ? 1000 : 0;
+    /// @dev start() requires a full field, so every rank within capacity will have a player.
+    function _checkPrizeSplit(uint16[] calldata split, uint256 capacity) private pure {
+        if (split.length == 0 || split.length > capacity) revert InvalidInput();
+        uint256 total;
+        for (uint256 i; i < split.length; i++) {
+            // Finishing lower must never pay more.
+            if (split[i] == 0 || (i != 0 && split[i] > split[i - 1])) revert InvalidInput();
+            total += split[i];
+        }
+        if (total != 10000) revert InvalidInput();
     }
 
     function _cancel(uint256 id) private {
