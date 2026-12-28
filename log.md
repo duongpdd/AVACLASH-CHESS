@@ -1,3 +1,32 @@
+## [2026-12-28] deploy | Hợp đồng giải đấu mới trên Fuji
+
+- `TournamentPrizePool` tại `0x71bA731091204a24202718d551bcB2EC5BB46bE7`, khối 63436744, giao dịch `0xbd37a86afa8b075d5451a3dbfa551472b00fbdf93c4678b65972bcd71b23146a`. Dữ liệu tạo hợp đồng giống hệt bản biên dịch từ mã nguồn; `relaySigner()` là `0x39d8…82bF`.
+- Cập nhật địa chỉ và khối đầu ở tab Lịch sử, README và hướng dẫn demo. Các giải cũ dẫn tới explorer.
+- Chưa đổi biến môi trường trên Render và Vercel, chưa phát hành web, chưa xác minh mã nguồn trên Sourcify.
+
+## [2026-12-28] feat | Tách giải tại chỗ và online trên giao diện
+
+- Danh sách giải có bộ lọc **Tất cả / Tại chỗ / Online** kèm số lượng; mỗi thẻ giải có nhãn hình thức. Giải chưa đọc được hình thức chỉ nằm ở **Tất cả** và trang báo thiếu dữ liệu.
+- Trang tạo giải đưa hình thức thi đấu lên đầu thành hai lựa chọn có giải thích, chọn sẵn **Tại chỗ**.
+- Chỉ sửa web; hợp đồng và ABI không đổi.
+- Kiểm tra bằng công cụ thay thế trong trình duyệt: 57 test web liên quan đạt, TypeScript không có lỗi ở mã mới, chạy lại trọn kịch bản giải tại chỗ đạt. Chưa chạy `pnpm test`, lint, production build và E2E.
+
+## [2026-12-24] feat | Biên bản giấy cho giải tại chỗ và sửa lỗi khiếu nại quá hạn
+
+- Tab Lịch ván của giải tại chỗ đang đấu có nút **In biên bản** cho BTC và trọng tài: số biên bản, vòng/bàn, số báo danh, ô vắng mặt, kết quả và một chữ ký của mỗi kỳ thủ sau ván. Họ tên ghi tay, app không lưu.
+- Trọng tài duyệt ván tại chỗ bằng ảnh biên bản đã ký thay cho ô ghi chú: `decisionHash` là hash của ảnh, ảnh không tải lên. Có nút lưu đúng file đã băm và ô đối chiếu ảnh ở trang ván. Kỳ thủ không cần ký ví.
+- Hợp đồng: khiếu nại chưa xử lý chỉ giữ thưởng đến hạn hoàn tất; quá hạn mà mọi ván đã duyệt thì chốt thưởng được và không hủy được giải. `resolveAppeal` dùng được đến sát hạn, cửa sổ khiếu nại mới bị cắt tại hạn hoàn tất. ABI không đổi.
+- Cần triển khai lại hợp đồng; chưa deploy.
+- Kiểm tra (máy chưa có Node/Foundry nên chạy bằng công cụ thay thế trong trình duyệt): solc 0.8.24 biên dịch không lỗi, ABI khớp 63/63 mục; 13/13 test `TournamentPrizePool` và 9/9 test Cosmetics đạt; 49 test web liên quan đạt; TypeScript không có lỗi ở mã mới. Chưa chạy `forge test`, `pnpm test`, lint, production build và E2E.
+
+## [2026-12-24] feat | Tự đặt cơ cấu giải thưởng và thêm giải đấu tại chỗ
+
+- `createTournament` nhận thêm tỷ lệ từng hạng (basis point) và địa điểm; `getFormat` đọc lại hai giá trị này. Hợp đồng từ chối tổng khác 100%, hạng bằng 0, hạng dưới cao hơn hạng trên hoặc số hạng vượt số kỳ thủ. `finalize` chia theo tỷ lệ đã lưu thay cho 70/30 và 60/30/10 cố định.
+- Giải có địa điểm là giải tại chỗ: `getRoom` trả Cancelled nên relay không mở phòng và không ký; trọng tài nhập kết quả bằng `review`. Không đổi mã relay.
+- Web: form tạo giải có hình thức thi đấu, địa điểm và ô tự nhập phần trăm từng hạng, không điền sẵn tỷ lệ; trang giải hiện cơ cấu thưởng, địa điểm, lịch theo vòng/bàn và số báo danh; trang ván tại chỗ thay biên bản relay bằng hướng dẫn nhập từ biên bản giấy.
+- Cần triển khai lại `TournamentPrizePool` (và Cosmetics nếu dùng) trước khi phát hành web: bản trên Fuji `0x268F…B9F9` không có hàm mới.
+- Kiểm tra: máy phát triển chưa có Node, pnpm và Foundry nên chưa chạy `forge test`, `pnpm test`, `pnpm lint`, production build và E2E. Đã thay bằng: biên dịch solc 0.8.24 (via IR, 200 lượt) không lỗi, ABI khớp 63/63 mục; 10/10 test `TournamentPrizePool` và 9/9 test Cosmetics đạt trên EthereumJS; TypeScript của web không có lỗi mới so với bản gốc; 16 test web mới đạt trong trình duyệt; xem form, trang giải, trang ván và danh sách giải ở 375 px và desktop.
+
 ## [2026-11-11] chore | Dọn báo cáo cũ và công cụ trùng
 
 - Xóa 25 báo cáo/ảnh/đầu ra lịch sử trong docs/archive, 10 tệp gói review tháng 10 và hai wrapper generate-abi.ts không được gọi; giữ generator generate-abi.mjs đang dùng.

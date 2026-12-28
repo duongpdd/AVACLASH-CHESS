@@ -1,8 +1,8 @@
 # AvaClash Cup
 
-Giải cờ vua online miễn phí tham dự. Quỹ thưởng do nhà tài trợ nạp trước vào hợp đồng trên Avalanche, và chỉ được chi khi kết quả đã được trọng tài duyệt và hết thời gian khiếu nại. Kỳ thủ tự nhận thưởng về ví, ban tổ chức không giữ tiền.
+Giải cờ vua miễn phí tham dự, đấu trực tuyến hoặc trên bàn cờ thật. Quỹ thưởng do nhà tài trợ nạp trước vào hợp đồng trên Avalanche, và chỉ được chi khi kết quả đã được trọng tài duyệt và hết thời gian khiếu nại. Kỳ thủ tự nhận thưởng về ví, ban tổ chức không giữ tiền.
 
-> **English summary.** Free-entry chess tournaments with sponsor-funded prize pools on Avalanche Fuji C-Chain. Sponsors lock funds in `TournamentPrizePool`; a relay signs game results (EIP-712); an independent referee approves them; after the appeal window the contract splits the pool and winners claim directly. Built for Team1 Vietnam UniHack and BK Fintech Hackday S15.
+> **English summary.** Free-entry chess tournaments with sponsor-funded prize pools on Avalanche Fuji C-Chain. Sponsors lock funds in `TournamentPrizePool`; a relay signs online game results (EIP-712), or the referee enters over-the-board results from signed score sheets; an independent referee approves every result; after the appeal window the contract splits the pool in the ratio the organizer published, and winners claim directly. Built for Team1 Vietnam UniHack and BK Fintech Hackday S15.
 
 ## Dành cho giám khảo
 
@@ -11,8 +11,8 @@ Giải cờ vua online miễn phí tham dự. Quỹ thưởng do nhà tài trợ
 | **Video demo (2:24)** | [Xem trên Google Drive](https://drive.google.com/file/d/15ytCWM-jLorliOYSfiWFuMZS62rNyL8x/view) |
 | **Slide** | [Xem trên Canva](https://www.canva.com/design/DAHa0riUW58/0iCb1Vj25MlKO8scspvrZw/view) |
 | **Dùng thử** | [avaclash-chess.vercel.app](https://avaclash-chess.vercel.app) |
-| **Xem giải đã hoàn tất, không cần ví** | [Giải #4 AVACLASH DEMO CUP](https://avaclash-chess.vercel.app/tournaments?id=4): mở các tab **Bảng điểm**, **Lịch ván**, **Lịch sử** |
-| **Hợp đồng** | [`TournamentPrizePool` `0x268F…B9F9`](https://explorer-test.avax.network/c-chain/address/0x268F6034175750791AAaA20FD04F658BDDAcB9F9?tab=code) trên Fuji C-Chain (43113), mã nguồn đã xác minh trên [Sourcify](https://repo.sourcify.dev/43113/0x268F6034175750791AAaA20FD04F658BDDAcB9F9) |
+| **Xem giải đã hoàn tất, không cần ví** | [Giải #4 AVACLASH DEMO CUP](#bằng-chứng-trên-chuỗi-một-giải-từ-đầu-đến-cuối): từng giao dịch trên explorer. Giải này nằm trên hợp đồng trước nên không còn hiện trong web |
+| **Hợp đồng** | [`TournamentPrizePool` `0x71bA…6bE7`](https://explorer-test.avax.network/c-chain/address/0x71bA731091204a24202718d551bcB2EC5BB46bE7) trên Fuji C-Chain (43113), triển khai ngày 28/12/2026. Hợp đồng trước: [`0x268F…B9F9`](https://explorer-test.avax.network/c-chain/address/0x268F6034175750791AAaA20FD04F658BDDAcB9F9?tab=code), mã nguồn đã xác minh trên [Sourcify](https://repo.sourcify.dev/43113/0x268F6034175750791AAaA20FD04F658BDDAcB9F9) |
 | **Kiểm thử** | 189/189 test hợp đồng đạt (Foundry, chạy lại ngày 16/11/2026) |
 
 > **Lưu ý về ví:** MetaMask hiện có thể cảnh báo nhầm tên miền `vercel.app` của dự án. Nhóm đã gửi yêu cầu gỡ. Mọi trang xem giải, bảng điểm và biên bản đều mở được mà không cần kết nối ví.
@@ -33,7 +33,7 @@ Giải #4 được chạy thật trên Fuji ngày 15–16/11/2026, đúng như t
 | 8. Hết thời gian khiếu nại, chốt bảng thưởng 70/30 | `finalize` | [0x97b4…5cdd](https://explorer-test.avax.network/c-chain/tx/0x97b41b8bb16a09e753a94349e555cd84c6c549299cab8146c2bb4470ff6a5cdd) |
 | 9. Kỳ thủ thắng tự nhận **0,7 AVAX** | `claim` | [0x7e96…ae5a](https://explorer-test.avax.network/c-chain/tx/0x7e96a28d199f1514f39a9882b88d0809c9d607ed0b5761d210a689667b84ae5a) |
 
-Cả 9 giao dịch đều tốn phí mạng rất nhỏ (dưới 0,0001 AVAX mỗi giao dịch). Hợp đồng còn các giải khác đã chạy thật: [giải #1](https://avaclash-chess.vercel.app/tournaments?id=1) đã trao thưởng, và [giải #2](https://avaclash-chess.vercel.app/tournaments?id=2) có [khiếu nại](https://explorer-test.avax.network/c-chain/tx/0x86fd3319d11dce4728707c8afbdf6ae2a3dd4ad0f6fe704232b057107ee55aac) và [phán quyết của trọng tài](https://explorer-test.avax.network/c-chain/tx/0x1a575a36f98abb2ad06dc0c09434facceeb1b3272092a5c8de14c6b26a9b3c52).
+Cả 9 giao dịch đều tốn phí mạng rất nhỏ (dưới 0,0001 AVAX mỗi giao dịch). Các giao dịch này nằm trên hợp đồng trước (`0x268F…B9F9`). Hợp đồng đó còn các giải khác đã chạy thật: giải #1 đã trao thưởng, và giải #2 có [khiếu nại](https://explorer-test.avax.network/c-chain/tx/0x86fd3319d11dce4728707c8afbdf6ae2a3dd4ad0f6fe704232b057107ee55aac) và [phán quyết của trọng tài](https://explorer-test.avax.network/c-chain/tx/0x1a575a36f98abb2ad06dc0c09434facceeb1b3272092a5c8de14c6b26a9b3c52).
 
 Dự án tham gia [Team1 Vietnam UniHack: 30 days to build on Avalanche](https://team1vn.xyz) và BK Fintech Hackday Season 15.
 
@@ -66,7 +66,18 @@ flowchart LR
   J --> K[Người thắng nhận thưởng]
 ```
 
-Điểm: thắng 1, hòa ½, thua 0. Giải 2 kỳ thủ chia 70/30; giải 3 đến 8 kỳ thủ chia 60/30/10. Đồng điểm thì chia đều phần thưởng của các hạng liên quan.
+Điểm: thắng 1, hòa ½, thua 0. Ban tổ chức tự nhập phần trăm từng hạng khi tạo giải, ví dụ 100% cho hạng 1 nếu chỉ người thắng nhận thưởng. Tổng phải đúng 100%, hạng dưới không nhận nhiều hơn hạng trên, và tỷ lệ không đổi được sau khi tạo. Đồng điểm thì chia đều phần thưởng của các hạng liên quan.
+
+### Giải đấu tại chỗ
+
+Khi tạo giải, ban tổ chức có thể chọn **Tại chỗ, trên bàn cờ thật** và nhập địa điểm. Quỹ thưởng, đăng ký, khiếu nại và nhận thưởng giữ nguyên, chỉ phần thi đấu thay đổi:
+
+1. Lịch ván chia theo vòng và bàn, kèm số báo danh, để các bàn trong cùng một vòng đấu cùng lúc.
+2. Hai kỳ thủ đấu trên bàn cờ thật rồi ký biên bản giấy.
+3. Trọng tài nhập kết quả theo biên bản bằng `review`. Relay không mở và không ký các ván này.
+4. Kỳ thủ khiếu nại trong thời hạn như giải trực tuyến. Ván không tính Elo vì không có biên bản nước đi.
+
+Các bước chuẩn bị cho một buổi thi nằm trong [hướng dẫn demo](docs/guides/TOURNAMENT_DEMO.md#kịch-bản-giải-tại-chỗ).
 
 ## Dùng Avalanche ở đâu
 
@@ -104,7 +115,7 @@ flowchart TB
 
 **Không cần ví:** [giải thế cờ](https://avaclash-chess.vercel.app/practice) và [chơi cùng thiết bị](https://avaclash-chess.vercel.app/hotseat).
 
-**Xem kết quả có sẵn:** mở [giải #4](https://avaclash-chess.vercel.app/tournaments?id=4), vào **Lịch ván** để xem biên bản, hash đối chiếu và tải PGN, hoặc **Lịch sử** để xem các giao dịch nạp quỹ, duyệt, chốt và nhận thưởng.
+**Xem kết quả có sẵn:** xem các giao dịch nạp quỹ, duyệt, chốt và nhận thưởng của giải #4 ở [bằng chứng trên chuỗi](#bằng-chứng-trên-chuỗi-một-giải-từ-đầu-đến-cuối).
 
 **Chạy trọn một giải** cần 4 ví MetaMask hoặc Core trên Fuji, lấy AVAX test tại [faucet](https://build.avax.network/console/primary-network/faucet):
 
@@ -160,6 +171,8 @@ Thể lệ cho phép dùng dự án có sẵn, nên nhóm khai rõ:
 ## Giới hạn hiện tại
 
 - Chỉ chạy trên testnet, hợp đồng chưa qua audit độc lập.
+- Hợp đồng trên Fuji từ 28/12/2026 (`0x71bA…6bE7`) có tỷ lệ thưởng tự đặt và giải tại chỗ. Web chỉ đọc một hợp đồng nên các giải trên hợp đồng trước (`0x268F…B9F9`) chỉ còn xem được trên explorer.
+- Kết quả giải tại chỗ do trọng tài nhập từ biên bản giấy, hợp đồng không kiểm được ván đấu.
 - Hash nước đi chứng minh biên bản không bị sửa, không chứng minh kỳ thủ không dùng engine. Việc này thuộc về trọng tài.
 - Relay và trọng tài là các bên được tin cậy. Hợp đồng không tự kiểm luật cờ.
 - Relay chạy trên gói miễn phí của Render nên lần kết nối đầu có thể chậm.
